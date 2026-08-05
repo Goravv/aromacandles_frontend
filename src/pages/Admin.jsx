@@ -33,6 +33,8 @@ export default function Admin() {
   });
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
 
   useEffect(() => {
     if (!loading && user && isAdmin) {
@@ -92,14 +94,27 @@ export default function Admin() {
     e.preventDefault();
     try {
       setBusy(true);
-      await api('/admin/products', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...productDraft,
-          category_id: productDraft.category_id ? Number(productDraft.category_id) : null,
-        }),
-      });
-      toast('Product created', 'success');
+      if (editingProduct) {
+        await api(`/admin/products/${editingProduct.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            ...productDraft,
+            category_id: productDraft.category_id ? Number(productDraft.category_id) : null,
+          }),
+        });
+        toast('Product updated', 'success');
+        setEditingProduct(null);
+        setShowEditModal(false);
+      } else {
+        await api('/admin/products', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...productDraft,
+            category_id: productDraft.category_id ? Number(productDraft.category_id) : null,
+          }),
+        });
+        toast('Product created', 'success');
+      }
       setProductDraft({
         name: '',
         description: '',
@@ -118,6 +133,47 @@ export default function Admin() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function openEditProduct(product) {
+    setEditingProduct(product);
+    setProductDraft({
+      name: product.name,
+      description: product.description,
+      price: Number(product.price),
+      stock: product.stock,
+      weight_kg: Number(product.weight_kg),
+      type: product.type,
+      category_id: product.category_id || '',
+      is_customizable: product.is_customizable,
+      image_paths: Array.isArray(product.images) ? product.images : [],
+    });
+    setImageUrlInput('');
+    setShowEditModal(true);
+  }
+
+  function closeEditModal() {
+    setEditingProduct(null);
+    setShowEditModal(false);
+    setProductDraft({
+      name: '',
+      description: '',
+      price: 299,
+      stock: 10,
+      weight_kg: 0.2,
+      type: 'scented_jar',
+      category_id: '',
+      is_customizable: false,
+      image_paths: [],
+    });
+    setImageUrlInput('');
+  }
+
+  function removeImage(imagePath) {
+    setProductDraft((s) => ({
+      ...s,
+      image_paths: s.image_paths.filter((p) => p !== imagePath),
+    }));
   }
 
   async function deleteProduct(id) {
@@ -463,11 +519,18 @@ export default function Admin() {
               {productDraft.image_paths.length > 0 && (
                 <div className="admin-images-preview">
                   {productDraft.image_paths.map((p) => (
-                    <span key={p} className="pill">
-                      image
-                    </span>
+                    <div key={p} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                      <img src={p} alt="product" style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '4px' }} />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => removeImage(p)}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   ))}
-                  <p className="muted small">Selected {productDraft.image_paths.length} image(s)</p>
+                  <p className="muted small" style={{ width: '100%' }}>Selected {productDraft.image_paths.length} image(s)</p>
                 </div>
               )}
               <button type="submit" className="btn btn-primary" disabled={busy}>
@@ -496,17 +559,9 @@ export default function Admin() {
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          onClick={async () => {
-                            const price = window.prompt('New price', String(p.price));
-                            if (!price) return;
-                            await api(`/admin/products/${p.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ price: Number(price) }),
-                            });
-                            await loadAll();
-                          }}
+                          onClick={() => openEditProduct(p)}
                         >
-                          Edit price
+                          Edit
                         </button>
                         <button type="button" className="btn btn-outline" onClick={() => deleteProduct(p.id)}>
                           Delete
@@ -761,6 +816,153 @@ export default function Admin() {
           </div>
         )}
       </div>
+
+      {showEditModal && (
+        <div className="modal-overlay" onClick={closeEditModal}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Edit Product</h2>
+              <button type="button" className="btn-close" onClick={closeEditModal}>×</button>
+            </div>
+            <form onSubmit={createProduct} className="stack">
+              <div className="inline-row">
+                <input
+                  placeholder="Name"
+                  value={productDraft.name}
+                  onChange={(e) => setProductDraft((s) => ({ ...s, name: e.target.value }))}
+                  required
+                />
+                <select
+                  value={productDraft.type}
+                  onChange={(e) => setProductDraft((s) => ({ ...s, type: e.target.value }))}
+                >
+                  <option value="scented_jar">scented_jar</option>
+                  <option value="pillar">pillar</option>
+                  <option value="wax_melt">wax_melt</option>
+                  <option value="soy">soy</option>
+                  <option value="tea_light">tea_light</option>
+                  <option value="wax_sachet">wax_sachet</option>
+                </select>
+                <select
+                  value={productDraft.category_id}
+                  onChange={(e) => setProductDraft((s) => ({ ...s, category_id: e.target.value }))}
+                >
+                  <option value="">No primary category</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <textarea
+                placeholder="Description"
+                value={productDraft.description}
+                onChange={(e) => setProductDraft((s) => ({ ...s, description: e.target.value }))}
+                rows={3}
+              />
+              <div className="inline-row">
+                <input
+                  type="number"
+                  step="0.01"
+                  value={productDraft.price}
+                  onChange={(e) => setProductDraft((s) => ({ ...s, price: Number(e.target.value) }))}
+                />
+                <input
+                  type="number"
+                  value={productDraft.stock}
+                  onChange={(e) => setProductDraft((s) => ({ ...s, stock: Number(e.target.value) }))}
+                />
+                <input
+                  type="number"
+                  step="0.01"
+                  value={productDraft.weight_kg}
+                  onChange={(e) =>
+                    setProductDraft((s) => ({ ...s, weight_kg: Number(e.target.value) }))
+                  }
+                />
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={productDraft.is_customizable}
+                    onChange={(e) =>
+                      setProductDraft((s) => ({ ...s, is_customizable: e.target.checked }))
+                    }
+                  />
+                  Customizable
+                </label>
+              </div>
+              <input
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={async (e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (!files.length) return;
+                  try {
+                    const paths = await uploadProductImages(files);
+                    setProductDraft((s) => ({
+                      ...s,
+                      image_paths: [...new Set([...(s.image_paths || []), ...paths])],
+                    }));
+                    toast('Images uploaded', 'success');
+                  } catch (er) {
+                    toast(er.message, 'error');
+                  }
+                }}
+              />
+              <div className="inline-row">
+                <input
+                  type="url"
+                  placeholder="Or paste image URL"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => {
+                    const u = imageUrlInput.trim();
+                    if (!u) return;
+                    setProductDraft((s) => ({
+                      ...s,
+                      image_paths: [...new Set([...(s.image_paths || []), u])],
+                    }));
+                    setImageUrlInput('');
+                  }}
+                >
+                  Add image URL
+                </button>
+              </div>
+              {productDraft.image_paths.length > 0 && (
+                <div className="admin-images-preview">
+                  {productDraft.image_paths.map((p) => (
+                    <div key={p} className="image-item">
+                      <img src={p} alt="product" style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: '4px' }} />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={() => removeImage(p)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  <p className="muted small">Total {productDraft.image_paths.length} image(s)</p>
+                </div>
+              )}
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline" onClick={closeEditModal}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>
+                  {busy ? 'Saving...' : 'Update product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
