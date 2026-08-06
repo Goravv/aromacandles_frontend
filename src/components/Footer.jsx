@@ -11,8 +11,8 @@ export default function Footer() {
           </p>
         </div>
         <div>
-          <h4>Explore</h4>
-          <ul>
+          <h4 style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '1rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Explore</h4>
+          <ul className="link-list" style={{ gap: '0.75rem' }}>
             <li>
               <Link to="/shop">All products</Link>
             </li>
@@ -25,11 +25,11 @@ export default function Footer() {
           </ul>
         </div>
         <div>
-          <h4>Visit</h4>
+          <h4 style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '1rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>Visit</h4>
           <p className="muted">
             Jind, Haryana, India
             <br />
-            <a href="mailto:hello@aromacandle.in">hello@aromacandle.in</a>
+            <a href="mailto:hello@aromacandle.in" style={{ textDecoration: 'underline', textUnderlineOffset: '3px' }}>hello@aromacandle.in</a>
           </p>
         </div>
       </div>
